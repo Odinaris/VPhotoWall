@@ -38,7 +38,7 @@ class MosaicViewModel : ViewModel() {
     private var allPhotos: List<PhotoItem> = emptyList()
 
     init {
-        // Start with empty list
+        // 初始为空列表
     }
 
     private var lastWidth: Float = 0f
@@ -75,12 +75,14 @@ class MosaicViewModel : ViewModel() {
                         // Ignore
                     }
 
-                    // 1. Decode bounds for aspect ratio
+                    // 1. 解码边界以获取长宽比
+
                     val options = android.graphics.BitmapFactory.Options().apply {
                         inJustDecodeBounds = true
                     }
                     
-                    // Always decode bounds first
+                    // 始终先解码边界
+
                     try {
                         context.contentResolver.openInputStream(uri)?.use { inputStream ->
                             android.graphics.BitmapFactory.decodeStream(inputStream, null, options)
@@ -91,7 +93,8 @@ class MosaicViewModel : ViewModel() {
 
                     var orientation = 0
                     
-                    // Try getting orientation from MediaStore first (Fast & Reliable for Gallery)
+                    // 优先尝试从 MediaStore 获取方向（对图库图片更快更可靠）
+
                     try {
                         val cursor = context.contentResolver.query(
                             uri,
@@ -116,7 +119,8 @@ class MosaicViewModel : ViewModel() {
                         // Ignore MediaStore failure
                     }
 
-                    // Fallback to ExifInterface if MediaStore didn't give a valid rotation
+                    // 如果 MediaStore 未提供有效旋转，则回退到 ExifInterface
+
                     if (orientation == 0) {
                         try {
                             context.contentResolver.openInputStream(uri)?.use { inputStream ->
@@ -131,7 +135,8 @@ class MosaicViewModel : ViewModel() {
                     var width = options.outWidth
                     var height = options.outHeight
                     
-                    // Swap width/height if rotated 90 or 270 degrees
+                    // 如果旋转了 90 或 270 度，交换宽/高
+
                     if (orientation == androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 || 
                         orientation == androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270) {
                         val temp = width
@@ -145,26 +150,31 @@ class MosaicViewModel : ViewModel() {
                         1.0f
                     }
 
-                    // 2. Extract dominant color (Hue)
-                    // Decode a small sample
+                    // 2. 提取主色调 (色相)
+                    // 解码一个小样本
+
                     var avgColor = 0
                     try {
                         val colorOptions = android.graphics.BitmapFactory.Options().apply {
                             inJustDecodeBounds = false
-                            inSampleSize = 32 // Downsample significantly
+                            inSampleSize = 32 // 大幅降采样
+
                         }
                         context.contentResolver.openInputStream(uri)?.use { inputStream ->
                             val bitmap = android.graphics.BitmapFactory.decodeStream(inputStream, null, colorOptions)
                             if (bitmap != null) {
-                                // Simple average of center area
+                                // 中心区域的简单平均
+
                                 val cx = bitmap.width / 2
                                 val cy = bitmap.height / 2
                                 val pixel = bitmap.getPixel(cx, cy)
                                 
-                                // Convert to HSV to get Hue
+                                // 转换为 HSV 以获取色相
+
                                 val hsv = FloatArray(3)
                                 android.graphics.Color.colorToHSV(pixel, hsv)
-                                avgColor = hsv[0].toInt() // Hue is [0 .. 360)
+                                avgColor = hsv[0].toInt() // 色相范围 [0 .. 360)
+
                                 
                                 bitmap.recycle()
                             }
@@ -205,7 +215,8 @@ class MosaicViewModel : ViewModel() {
         
         if (fromIndex != -1 && toIndex != -1) {
             val mutablePhotos = allPhotos.toMutableList()
-            // Swap the items
+            // 交换项目
+
             val temp = mutablePhotos[fromIndex]
             mutablePhotos[fromIndex] = mutablePhotos[toIndex]
             mutablePhotos[toIndex] = temp
@@ -227,8 +238,9 @@ class MosaicViewModel : ViewModel() {
                 
                 if (width <= 0 || height <= 0) return@launch
 
-                // Create Bitmap
-                // Limit size to avoid OOM? For now, try full size.
+                // 创建 Bitmap
+                // 限制大小以避免 OOM？目前尝试全尺寸。
+
                 val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
                 val canvas = android.graphics.Canvas(bitmap)
                 canvas.drawColor(android.graphics.Color.WHITE)
@@ -261,7 +273,8 @@ class MosaicViewModel : ViewModel() {
                     }
                 }
 
-                // Save to MediaStore
+                // 保存到 MediaStore
+
                 val filename = "Mosaic_${System.currentTimeMillis()}.jpg"
                 val contentValues = android.content.ContentValues().apply {
                     put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, filename)
@@ -299,13 +312,15 @@ class MosaicViewModel : ViewModel() {
 
         viewModelScope.launch {
             val renderables = withContext(Dispatchers.Default) {
-                // Use Block Mosaic Layout
-                // This guarantees perfect aspect ratios, full width, and no gaps.
+                // 使用区块拼图布局 (Block Mosaic Layout)
+                // 这保证了完美的长宽比、全宽且无缝隙。
+
                 
                 val columns = _uiState.value.targetColumns
                 val boundsMap = MosaicAlgorithm.createBlockMosaicLayout(allPhotos, lastWidth, columns)
                 
-                // Calculate total height from the bounds
+                // 根据边界计算总高度
+
                 val totalHeight = boundsMap.values.maxOfOrNull { it.bottom } ?: 0f
                 
                 boundsMap.map { (photo, rect) ->

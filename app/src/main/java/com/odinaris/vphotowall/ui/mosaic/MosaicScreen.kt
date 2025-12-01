@@ -53,7 +53,8 @@ fun MosaicScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     
-    // Photo Picker (Legacy ACTION_PICK for maximum compatibility on emulators/devices where SAF is buggy)
+    // 照片选择器（使用传统的 ACTION_PICK 以在 SAF 有问题的模拟器/设备上获得最大兼容性）
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
         onResult = { result ->
@@ -61,14 +62,16 @@ fun MosaicScreen(
                 val data = result.data
                 val uris = mutableListOf<android.net.Uri>()
                 
-                // Handle multiple selection
+                // 处理多选
+
                 if (data?.clipData != null) {
                     val clipData = data.clipData
                     for (i in 0 until clipData!!.itemCount) {
                         uris.add(clipData.getItemAt(i).uri)
                     }
                 } 
-                // Handle single selection
+                // 处理单选
+
                 else if (data?.data != null) {
                     uris.add(data.data!!)
                 }
@@ -80,7 +83,8 @@ fun MosaicScreen(
         }
     )
     
-    // Drag state
+    // 拖拽状态
+
     var draggedPhotoId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var dragStartPosition by remember { mutableStateOf(Offset.Zero) }
@@ -93,7 +97,8 @@ fun MosaicScreen(
                 actions = {
                     androidx.compose.material3.IconButton(onClick = { viewModel.exportMosaic(context) }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Share, // Using Share icon for Export
+                            imageVector = androidx.compose.material.icons.Icons.Default.Share, // 使用分享图标作为导出
+
                             contentDescription = "Export to Gallery"
                         )
                     }
@@ -107,7 +112,8 @@ fun MosaicScreen(
                         android.widget.Toast.makeText(context, "Opening Gallery (Legacy)...", android.widget.Toast.LENGTH_SHORT).show()
                         val intent = android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
                         intent.putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        // Some devices need this to allow multiple selection in ACTION_PICK
+                        // 某些设备需要此设置以允许在 ACTION_PICK 中进行多选
+
                         intent.type = "image/*" 
                         photoPickerLauncher.launch(intent)
                     } catch (e: Exception) {
@@ -159,9 +165,11 @@ fun MosaicScreen(
                 .fillMaxSize()
         ) {
             val width = constraints.maxWidth
-            // We don't use constraints.maxHeight for layout anymore, we scroll.
+            // 我们不再使用 constraints.maxHeight 进行布局，而是使用滚动。
+
             
-            // Convert to float pixels for the algorithm
+            // 转换为浮点像素供算法使用
+
             val density = LocalDensity.current
             val widthPx = with(density) { width.toFloat() }
 
@@ -174,14 +182,16 @@ fun MosaicScreen(
                     CircularProgressIndicator()
                 }
             } else {
-                // Scrollable Container
+                // 可滚动容器
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    // The Mosaic Surface
-                    // Height is determined by the algorithm
+                    // 拼图表面
+                    // 高度由算法确定
+
                     val heightDp = with(density) { uiState.requiredHeight.toDp() }
                     
                     Box(
@@ -190,7 +200,8 @@ fun MosaicScreen(
                             .pointerInput(Unit) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { offset ->
-                                        // Find which photo is under the touch point
+                                        // 查找触摸点下的照片
+
                                         val photo = uiState.photos.find { 
                                             it.bounds.contains(offset.x, offset.y) 
                                         }
@@ -208,7 +219,8 @@ fun MosaicScreen(
                                         val draggedId = draggedPhotoId
                                         if (draggedId != null) {
                                             val dropPosition = dragStartPosition + dragOffset
-                                            // Find target
+                                            // 查找目标
+
                                             val targetPhoto = uiState.photos.find {
                                                 it.bounds.contains(dropPosition.x, dropPosition.y)
                                             }
@@ -231,13 +243,15 @@ fun MosaicScreen(
                             val isDragged = renderable.photo.id == draggedPhotoId
                             val rect = renderable.bounds
                             
-                            // Convert back to Dp for Compose
+                            // 转换回 Dp 供 Compose 使用
+
                             val xDp = with(density) { rect.left.toDp() }
                             val yDp = with(density) { rect.top.toDp() }
                             val wDp = with(density) { (rect.right - rect.left).toDp() }
                             val hDp = with(density) { (rect.bottom - rect.top).toDp() }
                             
-                            // Apply offset if dragged
+                            // 如果被拖拽，应用偏移
+
                             val currentOffset = if (isDragged) {
                                 with(density) {
                                     Offset(dragOffset.x.toDp().value, dragOffset.y.toDp().value)
@@ -246,7 +260,8 @@ fun MosaicScreen(
                                 Offset.Zero
                             }
                             
-                            // Z-Index: Dragged item on top
+                            // Z-Index: 被拖拽的项目在最上层
+
                             val zIndex = if (isDragged) 1f else 0f
 
                             Box(
@@ -254,8 +269,9 @@ fun MosaicScreen(
                                     .offset(x = xDp + currentOffset.x.dp, y = yDp + currentOffset.y.dp)
                                     .size(width = wDp, height = hDp)
                                     .zIndex(zIndex)
-                                    .background(Color.LightGray) // Background while loading
-                                    .border(1.dp, Color.White), // Add a thin border to see edges
+                                    .background(Color.LightGray) // 加载时的背景
+                                    .border(1.dp, Color.White), // 添加细边框以查看边缘
+
                                 contentAlignment = Alignment.Center
                             ) {
                                 AsyncImage(
@@ -267,8 +283,9 @@ fun MosaicScreen(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                     onState = { _ ->
-                                        // Optional: Log state or handle error
+                                        // 可选：记录状态或处理错误
                                         // if (state is coil.compose.AsyncImagePainter.State.Error) { ... }
+
                                     }
                                 )
                             }
